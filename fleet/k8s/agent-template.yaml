@@ -1,0 +1,20 @@
+# ActorTemplate: the blueprint, owned by the agent team. Not a CRD: it lives in
+# Substrate's own database. Create with: kubectl ate create actor-template -f
+# Templates are immutable; a new agent version is a new template.
+metadata:
+  atespace: devfest-fleet
+  name: agent
+workerSelector:
+  matchLabels:
+    workload: fleet
+containers:
+  - name: agent
+    image: REPLACE_WITH_AGENT_IMAGE   # by digest: REGION-docker.pkg.dev/PROJECT/devfest/agent@sha256:...
+    wakeupProbe:
+      httpGet: { path: /readyz, port: 80 }
+resources:
+  limits:
+    cpuMillicores: 1000          # a whole worker: one active actor per worker Pod
+    memoryBytes: 536870912       # 512Mi
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY   # the counter lives only in RAM

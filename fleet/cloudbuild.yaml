@@ -1,0 +1,7 @@
+# gcloud builds submit --config cloudbuild.yaml --substitutions=_IMAGE=REGION-docker.pkg.dev/PROJECT/devfest/agent:v1 .
+substitutions:
+  _IMAGE: us-west1-docker.pkg.dev/PROJECT/devfest/agent:v1
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_IMAGE}", "actor"]
+images: ["${_IMAGE}"]

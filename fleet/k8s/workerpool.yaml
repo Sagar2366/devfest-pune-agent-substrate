@@ -1,0 +1,27 @@
+# WorkerPool: the capacity side, owned by the platform team. A Kubernetes CRD
+# that atecontroller reconciles into a Deployment of warm gVisor worker Pods.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devfest-fleet
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: fleet
+  namespace: devfest-fleet
+  labels:
+    workload: fleet
+spec:
+  # 8 warm workers, one active actor each (the template asks for a whole worker),
+  # exactly like the ~250-on-8 demo on ate.dev. The demo scales this to 12 live.
+  replicas: 8
+  workerImage: REPLACE_WITH_ATEWORKER_GVISOR_IMAGE   # copy from an installer-created pool
+  sandboxClasses:
+    - name: gvisor
+  template:
+    nodeSelector:
+      cloud.google.com/gke-nodepool: substrate-node-pool   # the installer's c3-standard-4 worker pool
+    resources:
+      limits:   { cpu: "1",    memory: 1Gi }   # capacity Substrate places actors into
+      requests: { cpu: 250m,   memory: 1Gi }   # what the kube-scheduler packs by

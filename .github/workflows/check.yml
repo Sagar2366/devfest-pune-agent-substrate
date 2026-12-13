@@ -1,0 +1,15 @@
+name: check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: make check
+      - name: smoke test (simulated)
+        run: |
+          (cd quest && TRANSPORT=mock PORT=8080 node game/server.js &) ; sleep 2
+          curl -fsS -XPOST localhost:8080/api/join -H 'content-type: application/json' -d '{"name":"ci","interests":["Go"]}'
+          curl -fsS localhost:8080/healthz

@@ -1,0 +1,10 @@
+# Beat 6, step 3: same destination, and the egress gateway swaps the actor's
+# placeholder key for the real one. The key lives in a Secret the sandbox never sees.
+rules:
+- https:
+    hostnames:
+    - generativelanguage.googleapis.com
+    effects:
+      replaceHeaders:
+      - header: x-goog-api-key
+        credentialUri: ate-secret://k8s.io/default/devfest-secrets/gemini-api-key/key

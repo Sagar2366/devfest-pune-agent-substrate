@@ -1,0 +1,18 @@
+# ActorTemplate: one attendee's agent. 50 mCPU / 128 MiB, so ~80 fit on a worker.
+metadata:
+  atespace: devfest-quest
+  name: quest-agent
+workerSelector:
+  matchLabels:
+    workload: quest
+containers:
+  - name: agent
+    image: REPLACE_WITH_AGENT_IMAGE   # by digest
+    wakeupProbe:
+      httpGet: { path: /readyz, port: 80 }
+resources:
+  limits:
+    cpuMillicores: 50
+    memoryBytes: 134217728
+snapshotConfig:
+  preferredFidelity: SNAPSHOT_FIDELITY_MEMORY   # cards, selfies, plans: all in RAM

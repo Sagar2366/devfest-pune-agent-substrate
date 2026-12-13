@@ -1,0 +1,156 @@
+# DevFest Quest game server on GKE: the public front door for phones and the big screen.
+#
+# Internet ─► Google Cloud external Application Load Balancer (Ingress, Google-managed cert)
+#          ─► quest-game Pod (this file) ─► atenet-router (ate-target-actor header) ─► actors
+#                                          └─► kubectl ate (create / suspend / egress-policy)
+#
+# scripts/gke-up.sh fills in the ${...} values with envsubst.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: quest-game
+  namespace: devfest-quest
+---
+# Read worker Pods for the dashboard.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: quest-game-read, namespace: devfest-quest }
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: quest-game-read, namespace: devfest-quest }
+subjects: [{ kind: ServiceAccount, name: quest-game, namespace: devfest-quest }]
+roleRef: { kind: Role, name: quest-game-read, apiGroup: rbac.authorization.k8s.io }
+---
+# VERIFY against docs/guides/authentication + authorization for your release.
+# Without --token-file, kubectl ate acts as the shared ate-system/ate-client
+# ServiceAccount (the book, ch. 3 note). In-cluster, that means the gateway
+# needs to request that SA's token and reach ate-api-server. Prefer giving the
+# gateway its own identity in Substrate's authorization config when you can.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: quest-game-ate-client, namespace: ate-system }
+rules:
+  - apiGroups: [""]
+    resources: [serviceaccounts/token]
+    resourceNames: [ate-client]
+    verbs: [create]
+  - apiGroups: [""]
+    resources: [services, pods, endpoints]
+    verbs: [get, list]
+  - apiGroups: [""]
+    resources: [pods/portforward]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: quest-game-ate-client, namespace: ate-system }
+subjects: [{ kind: ServiceAccount, name: quest-game, namespace: devfest-quest }]
+roleRef: { kind: Role, name: quest-game-ate-client, apiGroup: rbac.authorization.k8s.io }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: quest-game
+  namespace: devfest-quest
+spec:
+  replicas: 1 # the registry is in memory; Substrate is the source of truth, a restart rebuilds it
+  selector: { matchLabels: { app: quest-game } }
+  template:
+    metadata:
+      labels: { app: quest-game }
+    spec:
+      serviceAccountName: quest-game
+      containers:
+        - name: gateway
+          image: ${REPO}/quest-game:${TAG}
+          ports: [{ containerPort: 8080, name: http }]
+          env:
+            - { name: TRANSPORT, value: "${TRANSPORT}" }   # router (preferred) or proxy
+            - { name: PUBLIC_URL, value: "https://${DOMAIN}" }
+            - { name: ADMIN_TOKEN, valueFrom: { secretKeyRef: { name: quest-admin, key: token } } }
+            - { name: ATESPACE, value: devfest-quest }
+            - { name: NAMESPACE, value: devfest-quest }
+            - { name: IDLE_MS, value: "2500" }
+            - { name: TEMPLATE, value: quest-agent }
+            - { name: POOL, value: quest }
+            - { name: ROUTER_URL, value: "${ROUTER_URL}" }
+            - { name: ROUTER_CREDENTIAL_BUNDLE, value: /var/run/ate-client/credentialbundle.pem }
+            - { name: ROUTER_CA, value: /var/run/ate-ca/ca.crt }
+            - { name: GEMINI_MODEL, value: "${GEMINI_MODEL}" }
+            - { name: TURN_CONCURRENCY, value: "96" }
+            - { name: GEMINI_CREDENTIAL_URI, value: "ate-secret://k8s.io/default/devfest-secrets/gemini-api-key/key" }
+            - { name: KUBECTL_ATE_FLAGS, value: "${KUBECTL_ATE_FLAGS}" }
+          readinessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 5 }
+          resources:
+            requests: { cpu: "1", memory: 1Gi }
+            limits: { memory: 2Gi }
+          volumeMounts:
+            - { name: ate-client, mountPath: /var/run/ate-client, readOnly: true }
+            - { name: ate-ca, mountPath: /var/run/ate-ca, readOnly: true }
+      volumes:
+        # Router client certificate. Its SPIFFE ID
+        #   spiffe://cluster.local/ns/devfest-quest/sa/quest-game
+        # must be in the router's ingress allowlist (the GKE installer asks for
+        # "Ingress clients"). VERIFY the signer name against how the installer
+        # projects certs into atenet-client:
+        #   kubectl get deploy -n ate-system -o yaml | grep -B2 -A8 podCertificate
+        - name: ate-client
+          projected:
+            sources:
+              - podCertificate:
+                  signerName: ${POD_CERT_SIGNER}
+                  keyType: ECDSAP256
+                  credentialBundlePath: credentialbundle.pem
+        # CA that signs the router's serving cert. VERIFY the ConfigMap name:
+        #   kubectl get configmap -n ate-system | grep -i -E 'ca|trust'
+        - name: ate-ca
+          configMap:
+            name: ${ROUTER_CA_CONFIGMAP}
+            optional: true
+---
+apiVersion: cloud.google.com/v1
+kind: BackendConfig
+metadata: { name: quest-game, namespace: devfest-quest }
+spec:
+  timeoutSec: 3600 # the dashboard holds one Server-Sent Events stream open; the default 30 s would cut it
+  connectionDraining: { drainingTimeoutSec: 10 }
+  healthCheck: { type: HTTP, requestPath: /healthz, port: 8080 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: quest-game
+  namespace: devfest-quest
+  annotations:
+    cloud.google.com/neg: '{"ingress": true}'
+    cloud.google.com/backend-config: '{"default": "quest-game"}'
+spec:
+  type: ClusterIP
+  selector: { app: quest-game }
+  ports: [{ port: 80, targetPort: http, name: http }]
+---
+# Google-managed certificate for <static-ip>.sslip.io (sslip.io resolves to the IP
+# in the name, so no DNS setup). Provisioning takes 15 to 60 min: do it the day before.
+apiVersion: networking.gke.io/v1
+kind: ManagedCertificate
+metadata: { name: quest, namespace: devfest-quest }
+spec:
+  domains: ["${DOMAIN}"]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: quest
+  namespace: devfest-quest
+  annotations:
+    kubernetes.io/ingress.class: gce
+    kubernetes.io/ingress.global-static-ip-name: devfest-quest-ip
+    networking.gke.io/managed-certificates: quest
+spec:
+  defaultBackend:
+    service: { name: quest-game, port: { number: 80 } }

@@ -1,0 +1,368 @@
+{
+ "Idle by Design": [
+  [
+   25,
+   "Namaskar Pune! Sagar, SRE at CrowdStrike.\n• Agents spend most of their life waiting.\n• Tonight: the open-source runtime that stops you paying for that.\n• Meet Yolo, watch the puppets."
+  ]
+ ],
+ "Meet Yolo, the Agent Substrate mascot": [
+  [
+   20,
+   "• Puppets = agents (actors). Arms = warm workers.\n• Only a few puppets are on an arm at a time; the rest nap in a drawer.\n• Fun fact: the puppets have UUID names."
+  ]
+ ],
+ "Why one Pod per agent stops working": [
+  [
+   8,
+   "Part 1: why the obvious design breaks."
+  ]
+ ],
+ "What is your agent doing right now?": [
+  [
+   30,
+   "• Green = thinking or tool call. Blue = waiting.\n• Google: 90 to 95% of a session is waiting.\n• Measure your own ratio."
+  ]
+ ],
+ "Agents break the assumptions behind microservices": [
+  [
+   15,
+   "• Microservices: we pick the code, state is in one DB, replicas run hot."
+  ],
+  [
+   25,
+   "• Agents: the model picks the code, state is per session, mostly waiting.\n• These are not replicas any more."
+  ]
+ ],
+ "One Pod per agent pays for every second of waiting": [
+  [
+   30,
+   "• Four things a Pod was never built for: untrusted code, singleton state, idle, fast start.\n• Multiply by every employee or PR.\n• Kubernetes cannot hibernate a Pod."
+  ]
+ ],
+ "Separate the session from the Pod that runs it": [
+  [
+   12,
+   "• Today the Pod IS the sandbox: everything welded together."
+  ],
+  [
+   25,
+   "• The session keeps state, identity, policy.\n• It borrows compute only while it runs.\n• Substrate calls that session an Actor."
+  ]
+ ],
+ "How Agent Substrate was born": [
+  [
+   8,
+   "Part 2: the backstory."
+  ]
+ ],
+ "2014: the Pod becomes the unit of compute": [
+  [
+   15,
+   "• Boot, bind a port, serve, run until stopped. Kubernetes nailed this."
+  ]
+ ],
+ "2025: agents hit two bottlenecks": [
+  [
+   30,
+   "• Idle waste: waiting, but holding state.\n• Control plane overload: thousands of sandboxes at once.\n• Bad options: Pod all day, or 20 s cold starts."
+  ]
+ ],
+ "2026: two teams, one design": [
+  [
+   25,
+   "• Goals: security, density, speed.\n• Google and Solo.io (kagent) built it together.\n• Anthropic: bridge for Claude Managed Agents."
+  ]
+ ],
+ "Nov 2026: v1.0, and a home at the CNCF": [
+  [
+   25,
+   "• v1.0 on Nov 5; CNCF Sandbox with gVisor.\n• Keynote demo: ~65 agents per node on 24 nodes.\n• Stack: gVisor → Substrate → OpenRL."
+  ]
+ ],
+ "Behind the scenes": [
+  [
+   8,
+   "Part 3: how it works. Lots of moving pictures."
+  ]
+ ],
+ "Agent Substrate is the layer on top": [
+  [
+   25,
+   "• A runtime + control plane, not a framework. Any OCI container.\n• Actors are rows in Postgres, not Kubernetes objects.\n• Next slide: watch Yolo's puppets fly."
+  ]
+ ],
+ "Many actors, few warm workers": [
+  [
+   18,
+   "• Actors = sessions. Workers = warm sandboxes.\n• Most actors, puppets too, sleep in storage."
+  ],
+  [
+   18,
+   "• A request for the blue puppet: claim a worker, restore. No new Pod."
+  ],
+  [
+   20,
+   "• Idle: checkpoint, free the worker.\n• Back fast from the same node for 30 min; later from Cloud Storage."
+  ]
+ ],
+ "See it run: ~250 actors on 8 warm Pods": [
+  [
+   20,
+   "• The ate.dev picture: 250 actors, 8 Pods, 1 active each.\n• Dark = suspended = 0 Pods."
+  ],
+  [
+   12,
+   "• A moment later: different actors awake. Same 8 Pods."
+  ]
+ ],
+ "See it run: the project's numbers": [
+  [
+   20,
+   "• < 500 ms resume · 500+/s · 10x density · gVisor or microVM.\n• You'll see it live in a few minutes."
+  ]
+ ],
+ "Architecture: two control planes": [
+  [
+   30,
+   "• Top: router (agentgateway), api-server + Postgres, atecontroller.\n• Node: atelet moves snapshots; worker runs ateworker + atunnel.\n• K8s = slow capacity work. Substrate = fast lifecycle."
+  ]
+ ],
+ "Follow one request": [
+  [
+   12,
+   "• Header names the actor, not a Pod. It is asleep."
+  ],
+  [
+   15,
+   "• Cache miss → ResumeActor → lease + worker with room. No scheduler."
+  ],
+  [
+   18,
+   "• atelet fetches, ateworker restores, wakeup probe, mTLS tunnel.\n• Under 500 ms."
+  ]
+ ],
+ "When every worker is busy: request parking": [
+  [
+   20,
+   "• Router parks and retries, 60 s by default.\n• Then 503 (or > 1,024 parked per replica).\n• Parked time = scale the pool."
+  ]
+ ],
+ "The life of a snapshot: suspend": [
+  [
+   20,
+   "• Freeze memory + files to node disk. Slot free immediately.\n• Async by default; sync waits for upload."
+  ]
+ ],
+ "The life of a snapshot: upload": [
+  [
+   18,
+   "• ~5 min later: zstd, upload to Cloud Storage.\n• Per-actor STS token. Local copy kept 30 min."
+  ]
+ ],
+ "The life of a snapshot: restore": [
+  [
+   20,
+   "• Order: local copy → Cloud Storage → cold boot.\n• Within 30 min: same node, fastest."
+  ]
+ ],
+ "What a snapshot keeps: choose the fidelity per template": [
+  [
+   22,
+   "• MEMORY > ROOTFS > VOLUMES.\n• Golden snapshot: new actors start warm (~400 ms).\n• Reconnect after resume; on SIGTERM, sync suspend."
+  ]
+ ],
+ "A framework checkpoint is not a snapshot": [
+  [
+   25,
+   "• Framework saves graph state in a DB, inside one shared process.\n• Substrate saves the whole sandbox: subprocesses, /tmp, caches.\n• Still a component: someone decides when to suspend."
+  ]
+ ],
+ "A2A: sleep until the callback": [
+  [
+   15,
+   "• Send the task with a push URL. Egress adds the actor JWT."
+  ],
+  [
+   12,
+   "• Nothing to do: suspend. 0 CPU while the remote agent works."
+  ],
+  [
+   15,
+   "• Push hits the router → ResumeActor → result delivered."
+  ]
+ ],
+ "Zero trust, by design": [
+  [
+   8,
+   "Part 4: security for code you didn't write."
+  ]
+ ],
+ "Four security boundaries": [
+  [
+   25,
+   "• Sandbox · ingress/egress gateways · control plane · snapshot storage.\n• Every running actor has its own SPIFFE identity."
+  ]
+ ],
+ "A plain container shares the host kernel": [
+  [
+   18,
+   "• Every syscall hits the node's kernel.\n• One kernel bug reaches every tenant."
+  ]
+ ],
+ "gVisor puts a kernel in user space": [
+  [
+   22,
+   "• Sentry: a Linux kernel in Go, in user space. Gofer handles files.\n• Host sees a small filtered syscall set.\n• Restore is lazy: runs while memory pages in."
+  ]
+ ],
+ "How Substrate runs gVisor": [
+  [
+   20,
+   "• Worker Pod = cgroup; each actor = child cgroup + own netns.\n• Only way out: atunnel in the gateway netns."
+  ]
+ ],
+ "How isolated is each agent?": [
+  [
+   25,
+   "• Framework: shared process. gVisor: kernel per actor. microVM: guest kernel.\n• Sandbox is chosen per WorkerPool; SandboxConfig pins binaries.\n• microVM needs /dev/kvm."
+  ]
+ ],
+ "An actor reaches only what its own policy allows": [
+  [
+   25,
+   "• Same Pod, different permissions.\n• No policy → DNS NXDOMAIN.\n• Live soon: one policy, only the Gemini API."
+  ]
+ ],
+ "Credential injection: the sandbox never holds the key": [
+  [
+   35,
+   "• Actor sends 'placeholder'. Egress checks identity + policy, swaps the real key.\n• Keys come from a provider: K8s Secrets or OpenBao.\n• Add an actor JWT: every call is attributable."
+  ]
+ ],
+ "Agent Substrate on GKE": [
+  [
+   8,
+   "Part 5: running it on Google Cloud."
+  ]
+ ],
+ "Seven words to know on GKE": [
+  [
+   20,
+   "• Atespace ≠ namespace. AccessPolicy ≠ RBAC.\n• EgressPolicy: deny all by default.\n• Built for: productivity, sandboxes, coding agents."
+  ]
+ ],
+ "Install on GKE Standard: one command, a few prompts": [
+  [
+   30,
+   "• Standard 1.37+, not Autopilot, not Extended channel.\n• Run from your laptop, not Cloud Shell.\n• Key prompt: ingress clients (SPIFFE IDs)."
+  ]
+ ],
+ "What the installer builds, step by step": [
+  [
+   35,
+   "Click 4 times:\n1 APIs, node SA, image repo · 2 cluster + 3 node pools\n3 buckets, snapshot SA, dashboards · 4 CRDs, CAs, components, Postgres"
+  ]
+ ],
+ "Agent team: a template, then one actor per session": [
+  [
+   35,
+   "• Create the template → golden snapshot.\n• One actor per user; a request wakes it.\n• Suspend, inspect, and move to v2 with update --template."
+  ]
+ ],
+ "Size it with Google's formula": [
+  [
+   25,
+   "• 100k actors × 10% × 2 = 20k running, 200 resumes/s.\n• Needs ~12k STS tokens/min (default 6k).\n• Size for active, not total."
+  ]
+ ],
+ "Operate it: watch the agent, not the Pod": [
+  [
+   20,
+   "• Trace per actor identity, not per Pod.\n• Watch: actors/worker, resume p95, parked time, snapshot cost."
+  ]
+ ],
+ "On GKE: Agent Substrate or Agent Sandbox?": [
+  [
+   20,
+   "• Sandbox: one Pod per agent, GPUs, always on.\n• Substrate: many stateful CPU agents, mostly idle."
+  ]
+ ],
+ "Honest limits today": [
+  [
+   20,
+   "• No GPUs in actors · no actor-to-actor authz yet · quotas planned.\n• Async durability window · connections drop · dashboards see workers."
+  ]
+ ],
+ "Your agent, live on GKE": [
+  [
+   8,
+   "Starter first (laptop), then the game (GKE)."
+  ]
+ ],
+ "DevFest Quest: scan to join": [
+  [
+   300,
+   "GAME (~5 min) on the big screen:\n• Press Q: QR up. Wait for ~200 joins. Read LIVE SESSIONS.\n• 'Send your agent on a mission!' Point at AWAKE vs ASLEEP.\n• Press M: everyone on a mission. Watch ACTIVATIONS/S, IN LINE.\n• Press G: Gemini icebreakers, key injected at egress.\n• Close: 'N agents on an 8-node cluster.' kubectl get pods: still 8 workers."
+  ]
+ ],
+ "What is happening under the map": [
+  [
+   20,
+   "• Turn = request = resume.\n• Avatar walks while the agent sleeps.\n• Card swap lands in the inbox and wakes the other agent."
+  ]
+ ],
+ "The demo, all on Google Cloud": [
+  [
+   0,
+   "Hidden: fleet tech demo (fallback). Unhide with the next slide."
+  ]
+ ],
+ "Seven beats": [
+  [
+   0,
+   "Hidden: fleet demo beats. ./scripts/demo.sh 1–7."
+  ]
+ ],
+ "Backup: the project's own demo, 3 Claude Code agents on 2 worker Pods": [
+  [
+   0,
+   "Hidden: play if both live demos fail."
+  ]
+ ],
+ "On top: kagent decides what an agent does": [
+  [
+   20,
+   "• Substrate doesn't know users or conversations.\n• kagent 1.0 does, and suspends at turn end. AX is another option."
+  ]
+ ],
+ "Do you need this? Ask three questions": [
+  [
+   18,
+   "• Mostly idle? Untrusted code? State per agent?\n• Three yeses: Substrate. Otherwise plain Pods are fine."
+  ]
+ ],
+ "Key takeaways": [
+  [
+   25,
+   "Five takeaways. Then thank you."
+  ]
+ ],
+ "Thank you. Questions?": [
+  [
+   30,
+   "Q&A. Keep the game running.\nAfter: ./scripts/ctl.sh reset."
+  ]
+ ],
+ "Platform team: a WorkerPool is a plain Kubernetes CRD": [
+  [
+   25,
+   "• Plain YAML, GitOps-friendly.\n• Becomes a Deployment of warm workers.\n• Limits = capacity actors are packed into."
+  ]
+ ],
+ "Starter: two coding agents, room for one": [
+  [
+   180,
+   "STARTER (3 min) · kind on laptop · ./scripts/open-workbench.sh + starter/starter.sh\n• One worker, two agents: room for one.\n• Suspend #1, #2 runs on the same Pod; #1 returns at step 3.\n• Optional: starter.sh creds (Christian's live-demo.sh)."
+  ]
+ ]
+}

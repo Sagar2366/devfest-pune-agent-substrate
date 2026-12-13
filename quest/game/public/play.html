@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17308a">
+<title>DevFest Quest</title>
+<script src="world.js"></script>
+<script src="sprites.js"></script>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:#17308a; color:#fff; font-family:"Courier New", ui-monospace, monospace; }
+  .wrap { max-width:440px; margin:0 auto; padding:14px 14px 40px; }
+  .top { display:flex; justify-content:space-between; align-items:center; background:#0b0b14; border:3px solid #2a2a3a; padding:10px 12px; font-weight:700; color:#ffb74d; font-size:17px; }
+  .top small { color:#c5cae9; font-size:12px; }
+  .blk { background:#0b0b14; border:3px solid #2a2a3a; margin-top:12px; }
+  .sec { padding:7px 12px; font-weight:700; font-size:13px; color:#0b0b14; background:#f0a35e; letter-spacing:.06em; }
+  .sec.bl { background:#c5cae9; }
+  .pad { padding:14px; }
+  h1 { font-size:24px; margin:16px 0 4px; line-height:1.2; } .lead { color:#c5cae9; font-size:14px; margin:0 0 6px; }
+  .step { display:flex; gap:10px; align-items:center; font-weight:700; font-size:15px; margin-bottom:10px; }
+  .n { flex:none; width:28px; height:28px; background:#ffb74d; color:#0b0b14; display:grid; place-items:center; font-size:15px; }
+  input { width:100%; font:inherit; font-size:18px; padding:12px; border:3px solid #2a2a3a; background:#fff; color:#0b0b14; font-weight:700; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { border:3px solid #2a2a3a; padding:8px 10px; font-weight:700; font-size:14px; background:#1f1f2e; color:#fff; }
+  .chip.on { background:#ffb74d; color:#0b0b14; border-color:#ffb74d; }
+  button { font:inherit; font-weight:700; font-size:18px; padding:14px; border:3px solid #0b0b14; background:#ffb74d; color:#0b0b14; width:100%; }
+  button:active { transform:translateY(2px); } button:disabled { opacity:.4; }
+  canvas { image-rendering:pixelated; }
+  .look { display:flex; gap:14px; align-items:center; }
+  .ghost { background:#c5cae9; font-size:14px; padding:9px; width:auto; }
+  /* status card */
+  .status { display:flex; gap:14px; align-items:center; padding:14px; }
+  .status .big { font-size:22px; font-weight:700; }
+  .status .why { font-size:13px; color:#cfd8dc; margin-top:4px; line-height:1.4; }
+  .pill { display:inline-block; font-size:13px; font-weight:700; padding:4px 8px; margin-top:6px; }
+  .Z { background:#37474f; } .R { background:#2e7d32; } .W { background:#1565c0; } .S { background:#f9a825; color:#0b0b14; }
+  .hint { font-size:12px; color:#ffb74d; margin-top:6px; }
+  /* missions */
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .mis { background:#1f1f2e; color:#fff; border:3px solid #2a2a3a; padding:14px 10px; text-align:center; font-size:15px; }
+  .mis .e { font-size:34px; display:block; margin-bottom:6px; }
+  .active { padding:14px; } .active .t { font-size:18px; font-weight:700; } .active .b { font-size:13px; color:#cfd8dc; margin-top:4px; }
+  .bar { height:16px; border:3px solid #2a2a3a; background:#1f1f2e; margin-top:10px; } .bar i { display:block; height:100%; background:#81c784; width:0; transition:width .4s; }
+  .counts { display:grid; grid-template-columns:repeat(4,1fr); text-align:center; }
+  .counts div { padding:10px 4px; border-right:3px solid #2a2a3a; } .counts div:last-child { border-right:0; }
+  .counts b { display:block; font-size:24px; color:#ffb74d; } .counts span { font-size:11px; color:#b0bec5; }
+  .log div { font-size:14px; padding:7px 0; border-bottom:1px dashed #2a2a3a; line-height:1.35; }
+  .cards { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .card { background:#fff; color:#0b0b14; padding:8px; border:3px solid #0b0b14; font-size:12px; } .card b { display:block; font-size:14px; }
+  .selfies { display:flex; flex-wrap:wrap; gap:8px; }
+  .pol { background:#fff; padding:6px 6px 4px; border:3px solid #0b0b14; text-align:center; color:#0b0b14; font-size:11px; font-weight:700; }
+  .toast { position:fixed; left:50%; top:12px; transform:translate(-50%, -150%); background:#0b0b14; color:#ffb74d; border:3px solid #ffb74d; padding:10px 16px; font-weight:700; transition:transform .35s; z-index:9; max-width:92vw; text-align:center; }
+  .toast.show { transform:translate(-50%, 0); }
+  .foot { font-size:12px; color:#c5cae9; margin-top:16px; text-align:center; line-height:1.5; }
+  .err { color:#ff8a80; font-size:14px; min-height:18px; margin-top:8px; }
+  details summary { cursor:pointer; padding:10px 12px; font-weight:700; font-size:14px; color:#c5cae9; }
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+<div class="wrap">
+  <div class="top"><span>DEVFEST QUEST</span><small>Pune '26 · live on GKE</small></div>
+
+  <!-- ===== JOIN ===== -->
+  <div id="join">
+    <h1>Get your own AI agent in 10 seconds</h1>
+    <p class="lead">It walks the venue on the big screen, meets people and collects stuff for you.</p>
+    <div class="blk"><div class="pad">
+      <div class="step"><span class="n">1</span>Your name</div>
+      <input id="name" maxlength="18" placeholder="e.g. Sneha" autocomplete="off">
+      <div class="step" style="margin-top:16px"><span class="n">2</span>Your look</div>
+      <div class="look"><canvas id="prev" width="64" height="96"></canvas><button class="ghost" id="shuffle">🎲 Shuffle</button></div>
+      <div class="step" style="margin-top:16px"><span class="n">3</span>Up to 3 interests</div>
+      <div class="chips" id="chips"></div>
+    </div></div>
+    <div style="margin-top:12px"><button id="go">▶ JOIN</button><div class="err" id="err"></div></div>
+  </div>
+
+  <!-- ===== PLAY ===== -->
+  <div id="play" hidden>
+    <div class="blk"><div class="status">
+      <canvas id="me" width="64" height="96"></canvas>
+      <div style="flex:1"><div class="big" id="mname"></div><span class="pill Z" id="mstate">💤 Asleep</span>
+        <div class="why" id="mwhy"></div><div class="hint">Find your name on the big screen 👀</div></div>
+    </div></div>
+
+    <div class="blk" id="pickBlk"><div class="sec">PICK A MISSION</div><div class="pad"><div class="grid" id="missions"></div><div class="err" id="err2"></div></div></div>
+    <div class="blk" id="activeBlk" hidden><div class="sec">ON A MISSION</div><div class="active">
+      <div class="t" id="at"></div><div class="b" id="ab"></div><div class="bar"><i id="pbar"></i></div><div class="b" id="ap" style="margin-top:6px"></div>
+    </div></div>
+
+    <div class="blk"><div class="counts">
+      <div><b id="cc">0</b><span>🤝 cards</span></div><div><b id="cs">0</b><span>📸 selfies</span></div><div><b id="ck">0</b><span>🎁 stickers</span></div><div><b id="ch">0</b><span>☕ chai</span></div>
+    </div></div>
+
+    <div class="blk"><div class="sec bl">YOUR AGENT SAYS</div><div class="pad log" id="log"></div></div>
+    <div class="blk"><details><summary>🤝 Business cards & 📸 selfies</summary><div class="pad">
+      <div class="cards" id="cards"><span style="color:#b0bec5;font-size:13px">none yet</span></div>
+      <div class="selfies" id="selfies" style="margin-top:10px"></div></div></details></div>
+    <div class="blk"><details><summary>⚙️ What's really happening?</summary><div class="pad" style="font-size:13px;line-height:1.5;color:#cfd8dc">
+      Your agent is a real <b>Agent Substrate actor</b> in its own gVisor sandbox on GKE.<br>
+      While your avatar walks, the agent is <b>suspended</b>: 0 CPU, memory saved in a snapshot.<br>
+      When it arrives, or someone swaps cards with you, it <b>wakes in a few hundred ms</b>, decides the next move, and sleeps again.<br>
+      <span id="tech"></span></div></details></div>
+    <div class="foot">No login. Your agent is deleted after the talk.</div>
+  </div>
+</div>
+<script>
+const $ = (i) => document.getElementById(i);
+const W = WORLD; let me = JSON.parse(localStorage.getItem('quest-me') || 'null');
+let look = [Math.random() * 5 | 0, Math.random() * 8 | 0, Math.random() * 10 | 0, Math.random() * 6 | 0], picks = [];
+function draw(cv, lk, frame = 0, alpha = 1) { const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height); SPRITES.avatar(c, lk, cv.width / 2, cv.height - 4, cv.width / 8, frame, alpha); }
+function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 2800); }
+const esc = (t) => String(t).replace(/[<&]/g, (c) => ({ '<': '&lt;', '&': '&amp;' }[c]));
+draw($('prev'), look);
+$('shuffle').onclick = () => { look = [Math.random() * 5 | 0, Math.random() * 8 | 0, Math.random() * 10 | 0, Math.random() * 6 | 0]; draw($('prev'), look); };
+W.INTERESTS.forEach((it) => { const b = document.createElement('span'); b.className = 'chip'; b.textContent = it; b.onclick = () => { if (picks.includes(it)) picks = picks.filter((x) => x !== it); else if (picks.length < 3) picks.push(it); [...$('chips').children].forEach((c) => c.classList.toggle('on', picks.includes(c.textContent))); }; $('chips').appendChild(b); });
+async function api(p, body) { const r = await fetch(p, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`); return j; }
+$('go').onclick = async () => {
+  if (!$('name').value.trim()) { $('err').textContent = 'Type your name first 🙂'; return; }
+  $('go').disabled = true; $('go').textContent = '⏳ Creating your agent…'; $('err').textContent = '';
+  try { const j = await api('/api/join', { name: $('name').value, interests: picks, look }); me = { id: j.id }; localStorage.setItem('quest-me', JSON.stringify(me)); start(j); toast(j.lastWakeMs ? `🐣 Your agent is born! (${j.lastWakeMs} ms from a snapshot)` : '🐣 Your agent is born!'); }
+  catch (e) { $('err').textContent = e.message; $('go').disabled = false; $('go').textContent = '▶ JOIN'; }
+};
+Object.entries(W.MISSIONS).forEach(([k, m]) => { const b = document.createElement('button'); b.className = 'mis'; b.innerHTML = `<span class="e">${m.emoji}</span>${m.label}`; b.onclick = () => mission(k); $('missions').appendChild(b); });
+async function mission(k) { $('err2').textContent = ''; try { render(await api('/api/mission', { id: me.id, type: k })); toast(`${W.MISSIONS[k].emoji} Off it goes! Watch the big screen.`); } catch (e) { $('err2').textContent = e.message; } }
+const ST = { Z: ['💤 Asleep', 'Saved in a snapshot. Using 0 CPU right now.'], R: ['⚡ Awake', 'Running on a warm worker, deciding its next move.'], W: ['↻ Waking up', 'Being restored onto a free worker…'], S: ['⏸ Going to sleep', 'Saving its memory to a snapshot.'] };
+const code = (s) => ({ running: 'R', resuming: 'W', suspending: 'S' }[s] || 'Z');
+let lastNaps = null, lastDone = null, frameN = 0;
+function render(s) {
+  const c = code(s.state), v = s.view || {};
+  $('mname').textContent = s.name; $('mstate').className = 'pill ' + c; $('mstate').textContent = ST[c][0] + (s.walking ? ' · walking' : '');
+  const z = W.ZONES.find((q) => q.id === s.zone);
+  $('mwhy').textContent = `${ST[c][1]} ${z ? 'At ' + z.label.toLowerCase() + '.' : ''}`;
+  draw($('me'), s.look, s.walking ? frameN % 2 : 0, c === 'Z' ? 0.6 : 1);
+  const m = s.mission && W.MISSIONS[s.mission];
+  $('pickBlk').hidden = !!m; $('activeBlk').hidden = !m;
+  if (m) {
+    $('at').textContent = `${m.emoji} ${m.label}`; $('ab').textContent = m.blurb;
+    const pr = v.mission ? v.mission.progress : 0, goal = v.mission ? v.mission.goal : m.goal;
+    $('pbar').style.width = Math.max(4, 100 * pr / goal) + '%'; $('ap').textContent = `${pr} / ${goal}`;
+  }
+  $('cc').textContent = (v.cards || []).length; $('cs').textContent = (v.selfies || []).length; $('ck').textContent = (v.stickers || []).length; $('ch').textContent = v.chai || 0;
+  $('log').innerHTML = (v.log || []).slice().reverse().slice(0, 5).map((l) => `<div>${esc(l.text)}</div>`).join('') || '<div style="color:#b0bec5">…</div>';
+  if ((v.cards || []).length) $('cards').innerHTML = v.cards.map((cd) => `<div class="card"><b>${esc(cd.name)}</b>${esc((cd.interests || []).join(' · '))}</div>`).join('');
+  if ((v.selfies || []).length) { $('selfies').innerHTML = ''; v.selfies.forEach((sf) => { const d = document.createElement('div'); d.className = 'pol'; const cv = document.createElement('canvas'); cv.width = 72; cv.height = 50; const g = cv.getContext('2d'); g.fillStyle = '#f8bbd0'; g.fillRect(0, 0, 72, 50); SPRITES.avatar(g, s.look, 22, 48, 3); SPRITES.avatar(g, sf.look, 50, 48, 3); d.appendChild(cv); d.append(sf.name); $('selfies').appendChild(d); }); }
+  $('tech').textContent = `Naps so far: ${v.naps || 0} · turns: ${v.turns || 0} · boot id ${v.bootId || '–'} (same after every nap: restored, not restarted)${s.lastWakeMs ? ` · last wake ${s.lastWakeMs} ms` : ''}`;
+  if (lastNaps != null && v.naps > lastNaps && v.lastSleepMs > 3000) toast(`😴 Napped ${Math.round(v.lastSleepMs / 1000)} s and remembered everything`);
+  if (v.naps != null) lastNaps = v.naps;
+  const done = (v.done || []).length; if (lastDone != null && done > lastDone) toast('🎉 Mission complete! Pick another one.'); lastDone = done;
+}
+function start(s) { $('join').hidden = true; $('play').hidden = false; render(s); }
+async function poll() { frameN++; if (!me) return; try { const s = await api(`/api/me?id=${me.id}`); if ($('play').hidden) start(s); else render(s); } catch (e) { if (/unknown player/.test(e.message)) { localStorage.removeItem('quest-me'); me = null; location.reload(); } } }
+setInterval(poll, 1200); poll();
+</script>
+</body>
+</html>

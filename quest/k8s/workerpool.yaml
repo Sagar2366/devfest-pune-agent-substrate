@@ -1,0 +1,25 @@
+# WorkerPool for DevFest Quest: many small agents per worker (not one per worker).
+# 8 workers x 80 slots = 640 agents awake at once; everyone else sleeps in a snapshot.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: devfest-quest
+---
+apiVersion: ate.dev/v1
+kind: WorkerPool
+metadata:
+  name: quest
+  namespace: devfest-quest
+  labels:
+    workload: quest
+spec:
+  replicas: 8
+  workerImage: REPLACE_WITH_ATEWORKER_GVISOR_IMAGE   # copy from an installer-created pool
+  sandboxClasses:
+    - name: gvisor
+  template:
+    nodeSelector:
+      cloud.google.com/gke-nodepool: substrate-node-pool
+    resources:
+      limits:   { cpu: "4", memory: 10Gi }
+      requests: { cpu: "1", memory: 10Gi }

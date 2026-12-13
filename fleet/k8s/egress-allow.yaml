@@ -1,0 +1,5 @@
+# Beat 6, step 2: let ONE actor reach the Gemini API. Nothing else changes.
+rules:
+- https:
+    hostnames:
+    - generativelanguage.googleapis.com

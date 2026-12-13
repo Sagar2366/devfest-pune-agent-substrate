@@ -1,0 +1,8 @@
+Idle by Design: Agent Substrate on GKE demos
+Licensed under the Apache License 2.0 (see LICENSE).
+
+Third-party material included:
+- Yolo the octopus (quest/game/public/yolo.png, fleet/driver/public/yolo.png), the Agent Substrate
+  mascot, designed by Nan Hockin. From github.com/agent-substrate/substrate/tree/main/logo,
+  licensed Apache-2.0 or CC-BY-4.0.
+- qrcodejs (quest/game/public/qrcode.min.js), Copyright (c) 2012 davidshimjs, MIT License.

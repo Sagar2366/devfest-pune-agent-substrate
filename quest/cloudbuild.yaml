@@ -1,0 +1,24 @@
+# Cloud Build: both demo images into Artifact Registry.
+#   gcloud builds submit --config cloudbuild.yaml \
+#     --substitutions=_REPO=us-central1-docker.pkg.dev/$PROJECT/devfest,_TAG=v1,_ATE_VERSION=v1.0.0 .
+substitutions:
+  _REPO: us-central1-docker.pkg.dev/PROJECT/devfest
+  _TAG: v1
+  _ATE_VERSION: latest
+  _KUBECTL_VERSION: v1.37.0
+steps:
+  - id: quest-agent
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "-t", "${_REPO}/quest-agent:${_TAG}", "actor"]
+  - id: quest-game
+    name: gcr.io/cloud-builders/docker
+    waitFor: ["-"]
+    args: ["build", "-f", "game/Dockerfile",
+           "--build-arg", "ATE_VERSION=${_ATE_VERSION}",
+           "--build-arg", "KUBECTL_VERSION=${_KUBECTL_VERSION}",
+           "-t", "${_REPO}/quest-game:${_TAG}", "."]
+images:
+  - "${_REPO}/quest-agent:${_TAG}"
+  - "${_REPO}/quest-game:${_TAG}"
+options:
+  machineType: E2_HIGHCPU_8

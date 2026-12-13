@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DevFest Quest · Agent Substrate on GKE</title>
+<script src="world.js"></script>
+<script src="sprites.js"></script>
+<script src="qrcode.min.js"></script>
+<style>
+  html,body { margin:0; height:100%; background:#1a2a6c; overflow:hidden; }
+  body { font-family: "Courier New", ui-monospace, monospace; color:#fff; }
+  #stage { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0;
+    background: linear-gradient(180deg, #17308a 0%, #1f3fa8 60%, #173089 100%); }
+  #map { position:absolute; left:30px; top:40px; width:1400px; height:1000px; border:6px solid #0b0b14; border-radius:6px; image-rendering:pixelated; box-shadow:0 20px 60px #0008; }
+  .panel { position:absolute; left:1460px; top:40px; width:430px; }
+  .blk { background:#0b0b14; border:3px solid #2a2a3a; margin-bottom:10px; }
+  .hd { padding:10px 14px; font-size:26px; font-weight:700; letter-spacing:.06em; color:#ffb74d; }
+  .sec { padding:8px 14px; font-size:20px; font-weight:700; letter-spacing:.06em; color:#0b0b14; }
+  .sec.or { background:#f0a35e; } .sec.bl { background:#c5cae9; }
+  .row { display:grid; grid-template-columns:1fr 1fr; border-top:3px solid #2a2a3a; }
+  .cell { padding:8px 14px; border-right:3px solid #2a2a3a; } .cell:last-child { border-right:0; }
+  .lab { font-size:14px; color:#b0bec5; letter-spacing:.08em; font-weight:700; }
+  .val { font-size:38px; font-weight:700; color:#ffb74d; font-variant-numeric:tabular-nums; } .val.big { font-size:64px; } .val.g { color:#81c784; } .val.b { color:#90caf9; }
+  .sub { font-size:14px; color:#cfd8dc; }
+  #ticker { font-size:14px; line-height:1.4; padding:8px 14px; height:90px; overflow:hidden; }
+  #ticker div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; opacity:.95; }
+  #mode { font-size:15px; font-weight:700; padding:4px 10px; letter-spacing:0; }
+  #mode.live { background:#81c784; color:#0b0b14; } #mode.sim { background:#ffe082; color:#0b0b14; }
+  #qr { position:absolute; left:760px; top:600px; background:#fff; border:6px solid #0b0b14; padding:18px 18px 0; text-align:center; transition: opacity .4s, transform .4s; }
+  #qr .scan { background:#0b0b14; color:#ffb74d; font-size:34px; font-weight:700; letter-spacing:.08em; padding:10px 0; margin:14px -18px 0; }
+  #qr .url { color:#0b0b14; font-size:16px; font-weight:700; margin-top:8px; }
+  #qr.hide { opacity:0; transform:scale(.8); pointer-events:none; }
+  #banner { position:absolute; left:730px; top:60px; transform:translate(-50%, -160%); background:#0b0b14; color:#ffb74d; border:4px solid #ffb74d; font-size:30px; font-weight:700; padding:12px 26px; transition: transform .45s cubic-bezier(.3,1.4,.5,1); white-space:nowrap; }
+  #banner.show { transform:translate(-50%, 0); }
+  #legend { position:absolute; left:30px; top:1046px; width:1406px; display:flex; gap:26px; font-size:15px; font-weight:700; color:#e8eaf6; }
+  #legend i { display:inline-block; width:22px; height:10px; border-radius:50%; margin-right:8px; vertical-align:1px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="map" width="1400" height="1000"></canvas>
+  <div class="panel">
+    <div class="blk"><div class="hd" style="display:flex;justify-content:space-between;align-items:center">DEVFEST PUNE '26 <span id="mode" class="sim">● SIMULATED</span></div></div>
+    <div class="blk">
+      <div class="sec or">YOUR AGENTS</div>
+      <div class="cell" style="border:0"><div class="lab">LIVE SESSIONS</div><div class="val big" id="live">0</div><div class="sub"><span id="humans">0</span> of you · <span id="bots">0</span> GDG crew</div></div>
+      <div class="row"><div class="cell"><div class="lab">⚡ AWAKE</div><div class="val g" id="awake">0</div></div><div class="cell"><div class="lab">💤 ASLEEP</div><div class="val" id="asleep">0</div></div></div>
+      <div class="row"><div class="cell" style="grid-column:span 2"><div class="lab" style="display:flex;justify-content:space-between">IN LINE <span class="val" style="font-size:28px" id="inline">0</span></div></div></div>
+      <div class="row"><div class="cell"><div class="lab">TURNS / S</div><div class="val" id="tps">0</div></div><div class="cell"><div class="lab">ON A MISSION</div><div class="val" id="onm">0</div></div></div>
+    </div>
+    <div class="blk">
+      <div class="sec bl">AGENT SUBSTRATE</div>
+      <div class="row" style="border-top:0"><div class="cell"><div class="lab">ACTIVATIONS / S</div><div class="val b" id="aps">0</div></div><div class="cell"><div class="lab">WAKE P50</div><div class="val b" id="p50">–</div></div></div>
+      <div class="row"><div class="cell" style="grid-column:span 2"><div class="lab">AGENTS PER NODE</div><div class="val b" id="perNode">0</div><div class="sub"><span id="agN">0</span> agents on a <span id="nodes">0</span>-node GKE cluster · <span id="wk">0</span> warm workers</div></div></div>
+    </div>
+    <div class="blk"><div class="sec or">TOP NETWORKERS</div><div id="top" style="padding:8px 14px;font-size:17px;line-height:1.5;min-height:60px"></div></div>
+    <div class="blk"><div id="ticker"></div></div>
+  </div>
+  <div id="qr"><div id="qrc"></div><div class="url" id="qrurl"></div><div class="scan">SCAN TO JOIN</div></div>
+  <div id="banner"></div>
+  <div id="legend"><span><i style="background:#81c784"></i>awake on a worker</span><span><i style="background:#64b5f6"></i>waking up</span><span>z&nbsp;&nbsp;asleep in a snapshot (0 CPU)</span><span><b style="color:#ffb74d">Name</b> = on a mission</span><span style="margin-left:auto;color:#7986cb">Q qr · M mission rush · G gemini · F full screen</span></div>
+</div>
+<script>
+const $ = (i) => document.getElementById(i);
+const W = WORLD, T = W.TILE, admin = new URLSearchParams(location.search).get('admin');
+function fit() { const s = Math.min(innerWidth / 1920, innerHeight / 1080); $('stage').style.transform = `translate(${(innerWidth - 1920 * s) / 2}px,${(innerHeight - 1080 * s) / 2}px) scale(${s})`; }
+addEventListener('resize', fit); fit();
+const cv = $('map'), ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false;
+const bg = document.createElement('canvas'); bg.width = 1400; bg.height = 1000;
+const yolo = new Image(); yolo.onload = () => SPRITES.map(bg.getContext('2d'), W, yolo); yolo.src = 'yolo.png';
+SPRITES.map(bg.getContext('2d'), W, null);
+
+const people = new Map(); // id -> {x,y,tx,ty,look,name,st,m,bot,moving,phase}
+let snap = null, fx = [], zoneCount = {};
+let qrDone = '';
+function setQr(url) { if (qrDone === url || !window.QRCode) return; qrDone = url; $('qrc').innerHTML = ''; new QRCode($('qrc'), { text: url, width: 300, height: 300, colorDark: '#0b0b14', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M }); $('qrurl').textContent = url.replace(/^https?:\/\//, ''); }
+function banner(t) { const b = $('banner'); b.textContent = t; b.classList.add('show'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove('show'), 4500); }
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase(), go = (op) => admin && fetch(`/api/admin/${op}${op.includes('?') ? '&' : '?'}token=${encodeURIComponent(admin)}`, { method: 'POST' });
+  if (k === 'q') $('qr').classList.toggle('hide'); if (k === 'f') document.documentElement.requestFullscreen?.();
+  if (k === 'm') go('rush'); if (k === 'g') go('brain'); if (k === 's') go('suspend-all');
+});
+
+const es = new EventSource('/api/events');
+es.onmessage = (m) => {
+  const ev = JSON.parse(m.data);
+  if (ev.t === 'snap') {
+    snap = ev; zoneCount = ev.zones;
+    const seen = new Set();
+    for (const [id, name, look, x, y, ex, ey, left, st, mis, bot] of ev.p) {
+      seen.add(id); let q = people.get(id);
+      if (!q) { q = { x, y, phase: Math.random() * 6 }; people.set(id, q); }
+      Object.assign(q, { tx: x, ty: y, ex, ey, left, look, name, st, m: mis, bot });
+    }
+    for (const id of [...people.keys()]) if (!seen.has(id)) people.delete(id);
+    const s = ev.stats;
+    $('live').textContent = s.live.toLocaleString('en-IN'); $('humans').textContent = s.humans; $('bots').textContent = s.live - s.humans;
+    $('awake').textContent = s.awake; $('asleep').textContent = s.asleep; $('inline').textContent = s.inLine; $('tps').textContent = s.turnsPerSec; $('onm').textContent = s.onMission;
+    $('aps').textContent = s.actPerSec; $('p50').textContent = s.p50 == null ? '–' : `${s.p50}ms`; $('perNode').textContent = s.perNode; $('agN').textContent = s.live; $('nodes').textContent = s.nodes; $('wk').textContent = s.workers;
+    const live = ev.mode !== 'mock'; $('mode').className = live ? 'live' : 'sim'; $('mode').textContent = live ? '● LIVE · GKE' : '● SIMULATED';
+    $('ticker').innerHTML = ev.ticker.slice(0, 4).map((t) => `<div>${t.text.replace(/</g, '&lt;')}</div>`).join('');
+    $('top').innerHTML = (ev.top || []).map((t, i) => `<div style="display:flex;justify-content:space-between"><span>${['🥇','🥈','🥉','4.','5.'][i]} ${t.n.replace(/</g, '&lt;')}</span><span style="color:#ffb74d">${t.sc} pts</span></div>`).join('') || '<div style="color:#9fa8da;font-size:14px">Scan the QR and send your agent on a mission!</div>';
+    setQr(ev.publicUrl || location.origin + '/');
+  } else if (ev.t === 'fx') fx.push({ ...ev, at: performance.now() });
+  else if (ev.t === 'banner') banner(ev.text);
+  else if (ev.t === 'qr') $('qr').classList.toggle('hide', !ev.show);
+};
+
+const STROKE = { R: '#81c784', W: '#64b5f6', S: '#ffe082' };
+function frame(now) {
+  ctx.drawImage(bg, 0, 0);
+  // zone tags with live counts
+  ctx.font = '700 15px "Courier New", monospace'; ctx.textBaseline = 'middle';
+  for (const z of W.ZONES) {
+    const label = `${z.label}  ${zoneCount[z.id] || 0}`, w = ctx.measureText(label).width + 22, x = (z.r[0] + z.r[2] / 2) * T - w / 2, y = z.r[1] * T - 15;
+    ctx.fillStyle = '#0b0b14'; ctx.fillRect(x, y, w, 26); ctx.strokeStyle = '#ffb74d'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, 24);
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.fillText(z.label, x + 11, y + 13); ctx.fillStyle = '#ffb74d'; ctx.textAlign = 'right'; ctx.fillText(String(zoneCount[z.id] || 0), x + w - 11, y + 13);
+  }
+  // people, back to front
+  const list = [...people.values()].sort((a, b) => a.y - b.y);
+  for (const q of list) {
+    const dx = q.tx - q.x, dy = q.ty - q.y, moving = Math.hypot(dx, dy) > 0.02;
+    q.x += dx * 0.12; q.y += dy * 0.12;
+    const sx = q.x * T, sy = q.y * T;
+    const asleep = q.st === 'Z';
+    if (!asleep) { ctx.beginPath(); ctx.ellipse(sx, sy + 1, 11, 5, 0, 0, 7); ctx.fillStyle = STROKE[q.st] + (q.st === 'W' ? 'cc' : '99'); ctx.fill(); }
+    SPRITES.avatar(ctx, q.look, sx, sy, 2, moving ? Math.floor(now / 160 + q.phase) % 2 : 0, asleep ? 0.55 : 1);
+    if (asleep && Math.floor(now / 900 + q.phase) % 3 === 0) { ctx.font = '700 12px "Courier New"'; ctx.fillStyle = '#e3f2fd'; ctx.textAlign = 'left'; ctx.fillText('z', sx + 6, sy - 26 - ((now / 60 + q.phase * 10) % 8)); }
+    if (q.st === 'W') { ctx.font = '700 13px "Courier New"'; ctx.fillStyle = '#90caf9'; ctx.textAlign = 'center'; ctx.fillText('↻', sx, sy - 30); }
+    if (q.name) {
+      ctx.font = '700 11px "Courier New"'; const tw = ctx.measureText(q.name).width + 6;
+      ctx.fillStyle = '#0b0b14cc'; ctx.fillRect(sx - tw / 2, sy - 40, tw, 13); ctx.fillStyle = q.m ? '#ffb74d' : '#fff'; ctx.textAlign = 'center'; ctx.fillText(q.name, sx, sy - 33);
+    }
+  }
+  // effects
+  for (let i = fx.length - 1; i >= 0; i--) {
+    const f = fx[i], age = (now - f.at) / 1000;
+    if (age > 1.4) { fx.splice(i, 1); continue; }
+    if (f.kind === 'card' || f.kind === 'selfie') {
+      const a = people.get(f.a), b = people.get(f.b); if (!a || !b) continue;
+      const k = Math.min(1, age / 0.8), x = (a.x + (b.x - a.x) * k) * T, y = (a.y + (b.y - a.y) * k) * T - 30 - Math.sin(k * Math.PI) * 30;
+      if (f.kind === 'card') { ctx.fillStyle = '#fff'; ctx.fillRect(x - 8, y - 5, 16, 11); ctx.fillStyle = '#4285F4'; ctx.fillRect(x - 6, y - 3, 7, 2); ctx.fillStyle = '#ea4335'; ctx.fillRect(x - 6, y + 1, 11, 2); }
+      else { ctx.globalAlpha = 1 - age / 1.4; ctx.beginPath(); ctx.arc(a.x * T, a.y * T - 14, 14 + age * 30, 0, 7); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.globalAlpha = 1; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('📸', a.x * T, a.y * T - 44); }
+    } else if (f.kind === 'done' || f.kind === 'join') {
+      const a = people.get(f.id); if (!a) continue;
+      for (let c = 0; c < 14; c++) { const ang = (c / 14) * 6.28, r = age * 60; ctx.fillStyle = ['#4285F4', '#EA4335', '#FBBC04', '#34A853'][c % 4]; ctx.globalAlpha = 1 - age / 1.4; ctx.fillRect(a.x * T + Math.cos(ang) * r, a.y * T - 14 + Math.sin(ang) * r, 5, 5); }
+      ctx.globalAlpha = 1;
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

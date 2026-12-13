@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>devfest-fleet · Agent Substrate on GKE</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#090c0a; --panel:#0e130f; --line:#243028; --muted:#9aa89f; --dim:#6e7d73; --text:#e4ebe6;
+    --green:#61D76B; --blue:#64b9de; --yellow:#F3F17B; --red:#E77CB2; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); overflow:hidden;
+    font-family: Ubuntu, "Google Sans", system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  .mono { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+  #stage { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; padding:44px 64px; box-sizing:border-box; }
+  header { display:flex; align-items:center; gap:22px; }
+  header img { width:96px; }
+  header h1 { font-size:40px; margin:0; font-weight:700; letter-spacing:-.01em; }
+  header h1 b { color:var(--green); }
+  header .sub { color:var(--muted); font-size:20px; margin-top:4px; }
+  .badge { margin-left:auto; padding:10px 18px; border-radius:999px; font-weight:700; font-size:20px; border:1px solid var(--line); }
+  .badge.live { color:var(--green); box-shadow:0 0 24px -6px rgba(97,215,107,.6); }
+  .badge.sim { color:var(--yellow); }
+  .viz { position:relative; margin-top:26px; background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:28px 34px; display:flex; flex-direction:column; gap:22px;
+    box-shadow:0 30px 80px -30px rgba(100,216,107,.25); }
+  .top { display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:17px; }
+  .live-dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--green); margin-right:8px; animation: blink 1.6s infinite; }
+  @keyframes blink { 50% { opacity:.25 } }
+  .gh { display:flex; justify-content:space-between; align-items:baseline; }
+  .gl { font-size:15px; font-weight:600; letter-spacing:.12em; color:var(--muted); }
+  .gm { font-size:17px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .gm .bright { color:var(--text); } .gm .acc { color:var(--green); } .gm .res { color:var(--blue); } .gm .sus { color:var(--yellow); }
+  #dots { display:grid; grid-template-columns:repeat(50, 1fr); gap:7px; }
+  .dot { aspect-ratio:1; border-radius:4px; background:#1f2a22; box-sizing:border-box; transition: background-color .35s, box-shadow .35s, transform .35s, border-color .35s, opacity .35s; }
+  .dot.snap { background:#2a372e; }
+  .dot[data-c=green]{--c:var(--green);--g:rgba(97,215,107,.55);--bgc:rgba(97,215,107,.28)}
+  .dot[data-c=blue]{--c:var(--blue);--g:rgba(100,185,222,.55);--bgc:rgba(100,185,222,.28)}
+  .dot[data-c=yellow]{--c:var(--yellow);--g:rgba(243,241,123,.55);--bgc:rgba(243,241,123,.24)}
+  .dot[data-c=red]{--c:var(--red);--g:rgba(231,124,178,.55);--bgc:rgba(231,124,178,.28)}
+  .dot.r { background:var(--c); box-shadow:0 0 14px var(--g); transform:scale(1.12); }
+  .dot.w { background:var(--bgc); border:2px solid var(--c); box-shadow:0 0 14px var(--g); animation: pulse .7s infinite alternate; }
+  .dot.s { background:var(--bgc); border:2px dashed var(--c); opacity:.85; transform:scale(.88); }
+  .dot.c { background:#151c17; }
+  @keyframes pulse { to { transform:scale(1.18) } }
+  .router { display:flex; align-items:center; gap:14px; }
+  .router .ln { flex:1; height:1px; background:var(--line); transition: background .3s; }
+  .router .ln.on { background: linear-gradient(90deg, transparent, var(--blue), transparent); }
+  .pill { display:inline-flex; align-items:center; gap:10px; padding:9px 18px; border:1px solid var(--line); border-radius:999px; background:#111612; font-size:17px; color:#c8d3cb; transition: border-color .3s, box-shadow .3s; }
+  .pill.on { border-color:var(--blue); box-shadow:0 0 18px -2px rgba(100,185,222,.45); }
+  .pill .rs { color:var(--muted); }
+  #pods { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; }
+  .pod { display:flex; flex-direction:column; gap:8px; padding:16px 18px 14px; border-radius:12px; background:#111612; border:1px solid var(--line); transition: background .35s, border-color .35s, box-shadow .35s; min-height:94px; box-sizing:border-box; }
+  .pod[data-c=green]{--c:var(--green);--g:rgba(97,215,107,.45)} .pod[data-c=blue]{--c:var(--blue);--g:rgba(100,185,222,.45)}
+  .pod[data-c=yellow]{--c:var(--yellow);--g:rgba(243,241,123,.45)} .pod[data-c=red]{--c:var(--red);--g:rgba(231,124,178,.45)}
+  .pod .pt { display:flex; justify-content:space-between; align-items:center; }
+  .pod .pid { font-size:14px; color:var(--dim); }
+  .pod .pd { width:9px; height:9px; border-radius:50%; background:#2a372e; }
+  .pod .pn { font-size:19px; font-weight:500; color:#6e7d73; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pod .ps { font-size:14px; color:#8c9c92; font-variant-numeric:tabular-nums; }
+  .pod .tr { height:4px; border-radius:2px; background:#1a221c; overflow:hidden; } .pod .bar { height:100%; width:0; background:var(--c); transition: width .5s; }
+  .pod.r { border-color:color-mix(in srgb, var(--c) 45%, transparent); } .pod.r .pn { color:var(--c); } .pod.r .pd { background:var(--c); box-shadow:0 0 8px var(--g); }
+  .pod.w { background:color-mix(in srgb, var(--c) 9%, #111612); border-color:var(--c); box-shadow:0 0 22px -6px var(--g); } .pod.w .pn, .pod.w .ps { color:var(--c); } .pod.w .pd { background:var(--c); animation: blink .5s infinite; }
+  .pod.s { border-style:dashed; border-color:color-mix(in srgb, var(--c) 45%, transparent); } .pod.s .pn { color:var(--c); opacity:.85; } .pod.s .pd { background:transparent; border:2px solid var(--c); box-sizing:border-box; }
+  .stats { display:grid; grid-template-columns:repeat(6, 1fr); gap:18px; margin-top:24px; }
+  .stat { border:1px solid var(--line); border-radius:16px; padding:16px 20px; background:var(--panel); }
+  .stat .v { font-size:44px; font-weight:700; font-variant-numeric:tabular-nums; } .stat .v small { font-size:20px; color:var(--muted); font-weight:500; }
+  .stat .l { font-size:15px; color:var(--muted); margin-top:4px; }
+  .stat.g .v { color:var(--green); } .stat.b .v { color:var(--blue); } .stat.rd .v { color:var(--red); }
+  #banner { position:absolute; left:50%; bottom:22px; transform:translate(-50%, 180%); padding:14px 30px; border-radius:999px; background:#111612; border:1px solid var(--green); color:var(--green);
+    font-size:24px; font-weight:700; transition: transform .45s cubic-bezier(.3,1.4,.5,1); box-shadow:0 0 30px -8px rgba(97,215,107,.6); white-space:nowrap; }
+  #banner.show { transform:translate(-50%, 0); }
+  .legend { display:flex; gap:22px; color:var(--muted); font-size:15px; } .legend i { display:inline-block; width:13px; height:13px; border-radius:3px; margin-right:7px; vertical-align:-1px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <header>
+    <img src="/yolo.png" alt="Yolo">
+    <div><h1>Agent Substrate on <b>GKE</b></h1><div class="sub">DevFest Pune · many actors, few warm workers</div></div>
+    <div id="badge" class="badge">…</div>
+  </header>
+  <div class="viz">
+    <div class="top"><span class="mono"><span class="live-dot"></span>atespace / <span id="ns">devfest-fleet</span></span>
+      <span class="legend"><span><i style="background:var(--green)"></i>running</span><span><i style="border:2px solid var(--blue)"></i>resuming</span><span><i style="border:2px dashed var(--yellow)"></i>suspending</span><span><i style="background:#2a372e"></i>suspended (0 Pods)</span></span></div>
+    <div><div class="gh"><span class="gl">ACTORS</span><span class="gm mono"><span class="bright" id="m-reg">0</span> registered · <span class="acc" id="m-run">0</span> running · <span class="res" id="m-res">0</span> resuming · <span class="sus" id="m-sus">0</span> suspending</span></div>
+      <div id="dots" style="margin-top:14px"></div></div>
+    <div class="router"><span class="ln" id="ln1"></span><span class="pill mono" id="pill">⇄ atenet-router <span class="rs" id="pill-sub">routes &amp; resumes on request</span></span><span class="ln" id="ln2"></span></div>
+    <div><div class="gh"><span class="gl">READY WORKER PODS</span><span class="gm mono"><span class="bright" id="m-pods">0</span> warm pods · each hosts 1 active actor</span></div>
+      <div id="pods" style="margin-top:14px"></div></div>
+  </div>
+  <div class="stats">
+    <div class="stat g"><div class="v" id="s-p50">–</div><div class="l">wake p50 incl. parking (p95 <span id="s-p95">–</span>)</div></div>
+    <div class="stat b"><div class="v" id="s-rate">0</div><div class="l">activations / s</div></div>
+    <div class="stat"><div class="v" id="s-wakes">0</div><div class="l">resumes so far</div></div>
+    <div class="stat"><div class="v" id="s-park">0</div><div class="l">waiting at the router</div></div>
+    <div class="stat rd"><div class="v" id="s-503">0</div><div class="l">503s (parking budget hit)</div></div>
+    <div class="stat"><div class="v"><span id="s-pods">0</span> <small>vs <span id="s-podper">0</span></small></div><div class="l">Pods used vs Pod-per-agent</div></div>
+  </div>
+  <div id="banner"></div>
+</div>
+<script>
+const W = 1920, H = 1080, $ = (id) => document.getElementById(id);
+function fit() { const s = Math.min(innerWidth / W, innerHeight / H); $('stage').style.transform = `translate(${(innerWidth - W * s) / 2}px,${(innerHeight - H * s) / 2}px) scale(${s})`; }
+addEventListener('resize', fit); fit();
+const post = (p) => fetch(p, { method: 'POST' });
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); post(window.__running ? '/api/pause' : '/api/run'); }
+  if (k === 'c') post('/api/create'); if (k === 'b') post('/api/burst?n=40'); if (k === 's') post('/api/suspend-all');
+  if (k === 'f') document.documentElement.requestFullscreen?.();
+  if (k === '+' || k === '=') post(`/api/rate?rate=${(window.__rate || 2) + 1}`); if (k === '-') post(`/api/rate?rate=${Math.max(1, (window.__rate || 2) - 1)}`);
+});
+function banner(t) { const b = $('banner'); b.textContent = t; b.classList.add('show'); clearTimeout(banner.t); banner.t = setTimeout(() => b.classList.remove('show'), 3800); }
+const short = (n) => n ? '…' + n.split('-').slice(-2).join('-') : '';
+let dotEls = [], podEls = [];
+function ensureDots(n) {
+  const box = $('dots'); while (dotEls.length < n) { const d = document.createElement('span'); d.className = 'dot c'; box.appendChild(d); dotEls.push(d); }
+  while (dotEls.length > n) dotEls.pop().remove();
+}
+function ensurePods(n) {
+  const box = $('pods');
+  while (podEls.length < n) { const p = document.createElement('div'); p.className = 'pod'; p.innerHTML = '<div class="pt"><span class="pid mono"></span><span class="pd"></span></div><span class="pn mono">idle · no actor</span><span class="ps mono">warm, waiting for work</span><div class="tr"><div class="bar"></div></div>'; box.appendChild(p); podEls.push(p); }
+  while (podEls.length > n) podEls.pop().remove();
+}
+const es = new EventSource('/api/events');
+const DOT = { R: 'dot r', W: 'dot w', S: 'dot s', Z: 'dot snap', C: 'dot c' };
+es.onmessage = (m) => {
+  const ev = JSON.parse(m.data);
+  if (ev.t === 'banner') return banner(ev.text);
+  if (ev.t !== 'snap') return;
+  window.__running = ev.running; window.__rate = ev.rate;
+  const live = ev.mode !== 'mock';
+  $('badge').className = 'badge ' + (live ? 'live' : 'sim'); $('badge').textContent = live ? '● LIVE · GKE' : '● SIMULATED';
+  $('ns').textContent = ev.atespace;
+  const s = ev.stats;
+  $('m-reg').textContent = s.registered; $('m-run').textContent = s.running; $('m-res').textContent = s.resuming; $('m-sus').textContent = s.suspending;
+  $('m-pods').textContent = s.pods; $('s-pods').textContent = s.pods; $('s-podper').textContent = s.registered;
+  $('s-p50').innerHTML = s.p50 == null ? '–' : `${s.p50}<small> ms</small>`; $('s-p95').textContent = s.p95 == null ? '–' : `${s.p95} ms`;
+  $('s-rate').textContent = s.perSec; $('s-wakes').textContent = s.wakes.toLocaleString('en-IN'); $('s-park').textContent = s.parked; $('s-503').textContent = s.e503;
+  ensureDots(ev.actors.length);
+  ev.actors.forEach(([id, color, code], i) => { const d = dotEls[i]; const c = DOT[code] || 'dot snap'; if (d.className !== c) d.className = c; d.dataset.c = color; d.title = `actor/${id}`; });
+  ensurePods(ev.workers.length);
+  let routing = null;
+  ev.workers.forEach(([pod, actor, code, color, wakeMs], i) => {
+    const p = podEls[i];
+    const cls = 'pod ' + ({ R: 'r', W: 'w', S: 's' }[code] || '');
+    if (p.className !== cls) p.className = cls;
+    p.dataset.c = color || 'green';
+    p.querySelector('.pid').textContent = `worker-${i + 1} · ${short(pod)}`;
+    p.querySelector('.pn').textContent = actor ? `actor/${actor}` : 'idle · no actor';
+    p.querySelector('.ps').textContent = !actor ? 'warm, waiting for work' : code === 'W' ? '↻ resuming…' : code === 'S' ? '⏸ suspending state' : wakeMs != null ? `running in sandbox · woke in ${wakeMs} ms` : 'running in sandbox';
+    p.querySelector('.bar').style.width = !actor ? '0%' : code === 'W' ? '100%' : code === 'S' ? '0%' : `${55 + ((i * 37) % 40)}%`;
+    if (code === 'W') routing = actor;
+  });
+  const waking = ev.actors.find(([, , c]) => c === 'W');
+  const target = routing || (waking && waking[0]);
+  $('pill').className = 'pill mono' + (target ? ' on' : '');
+  $('ln1').className = $('ln2').className = 'ln' + (target ? ' on' : '');
+  $('pill-sub').textContent = target ? `ate-target-actor: ${ev.atespace}/${target}` : 'routes & resumes on request';
+};
+</script>
+</body>
+</html>
